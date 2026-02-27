@@ -1,24 +1,23 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { initDatabase } from "../database/db";
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    initDatabase();
+  }, []);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <Stack>
+      {/* headerShown: false -> Menghilangkan bar putih di atas 
+         agar desain header hijaumu langsung di paling atas 
+      */}
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+
+      {/* Kamu juga bisa mengatur judul untuk halaman lain jika mau */}
+      <Stack.Screen name="Input" options={{ title: "Input Data" }} />
+      <Stack.Screen name="Laporan" options={{ title: "Laporan Mutasi" }} />
+      <Stack.Screen name="DaftarAnggota" options={{ title: "Data Anggota" }} />
+    </Stack>
   );
 }
