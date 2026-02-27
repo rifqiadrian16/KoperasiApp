@@ -1,222 +1,109 @@
-import * as SQLite from "expo-sqlite";
+import { supabase } from "./supabase"; // Memanggil jembatan koneksi
 
-// HAPUS baris ini jika ada (Penyebab Error Cycle):
-// import db from "./db";
-// import { initDatabase } from "./db";
-
-// Buka database
-const db = SQLite.openDatabaseSync("koperasi.db");
-
+// 1. Inisialisasi
 export const initDatabase = () => {
-  const query = `
-    CREATE TABLE IF NOT EXISTS transaksi (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      tanggal TEXT NOT NULL,          
-      no_slip TEXT NOT NULL,          
-      id_anggota TEXT,
-      nama_anggota TEXT NOT NULL,
-      wajib INTEGER DEFAULT 0,
-      manasuka_masuk INTEGER DEFAULT 0,
-      manasuka_keluar INTEGER DEFAULT 0,
-      pokok_masuk INTEGER DEFAULT 0,
-      pokok_keluar INTEGER DEFAULT 0,
-      cicilan_pokok INTEGER DEFAULT 0,
-      cicilan_ke INTEGER DEFAULT 0,       
-      margin INTEGER DEFAULT 0,
-      total INTEGER NOT NULL,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-  `;
-
-  db.execAsync(`
-    CREATE TABLE IF NOT EXISTS  anggota (
-    id TEXT PRIMARY KEY,
-    nama TEXT NOT NULL
-    );
-    `);
-
-  try {
-    // Pastikan db tidak undefined
-    if (db) {
-      db.execSync(query);
-      console.log("✅ Database berhasil dimuat & Tabel siap!");
-    } else {
-      console.error("❌ Database belum terbuka.");
-    }
-  } catch (error) {
-    console.error("❌ Gagal inisialisasi database:", error);
-  }
+  console.log("Berhasil! Database beralih ke Supabase Online 🚀");
 };
 
-export const tambahTransaksi = (data) => {
-  const {
-    tanggal,
-    no_slip,
-    id_anggota,
-    nama,
-    wajib,
-    manasuka_in,
-    manasuka_out,
-    pokok_in,
-    pokok_out,
-    cicilan,
-    ke,
-    margin,
-    total,
-  } = data;
+// --- FUNGSI ANGGOTA ---
+export const getAllAnggota = async () => {
+  const { data, error } = await supabase
+    .from("anggota")
+    .select("*")
+    .order("id", { ascending: true }); // Urutkan berdasarkan No Anggota
 
-  const query = `
-      INSERT INTO transaksi (
-        tanggal, no_slip, id_anggota, nama_anggota, 
-        wajib, manasuka_masuk, manasuka_keluar, 
-        pokok_masuk, pokok_keluar, cicilan_pokok, cicilan_ke, margin, total
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
-  try {
-    const result = db.runSync(query, [
-      tanggal,
-      no_slip,
-      id_anggota,
-      nama,
-      wajib,
-      manasuka_in,
-      manasuka_out,
-      pokok_in,
-      pokok_out,
-      cicilan,
-      ke,
-      margin,
-      total,
-    ]);
-    return true;
-  } catch (error) {
-    console.error("Gagal simpan:", error);
-    return false;
-  }
+  if (error) console.error("Error ambil anggota:", error);
+  return data || [];
 };
 
-export const hapusTransaksi = (id) => {
-  try {
-    // Menghapus baris data di tabel 'transaksi' yang ID-nya cocok
-    db.runSync("DELETE FROM transaksi WHERE id = ?", [id]);
-    return true;
-  } catch (error) {
-    console.error("Gagal hapus data:", error);
-    return false;
-  }
+export const tambahAnggota = async (id, nama) => {
+  const { error } = await supabase.from("anggota").insert([{ id, nama }]);
+  if (error) console.error("Error tambah anggota:", error);
+  return !error; // Return true jika berhasil
 };
 
-// Opsional: Fungsi untuk menghapus SEMUA data (Reset)
-export const hapusSemuaData = () => {
-  try {
-    db.runSync("DELETE FROM transaksi"); // Hati-hati, ini menghapus semuanya!
-    return true;
-  } catch (error) {
-    console.error("Gagal reset data:", error);
-    return false;
-  }
+export const updateAnggota = async (id, nama) => {
+  const { error } = await supabase
+    .from("anggota")
+    .update({ nama })
+    .eq("id", id);
+  if (error) console.error("Error update anggota:", error);
+  return !error;
 };
 
-export const updateTransaksi = (id, data) => {
-  const {
-    tanggal,
-    no_slip,
-    id_anggota,
-    nama,
-    wajib,
-    manasuka_in,
-    manasuka_out,
-    pokok_in,
-    pokok_out,
-    cicilan,
-    ke,
-    margin,
-    total,
-  } = data;
-
-  const query = `
-    UPDATE transaksi SET 
-      tanggal = ?, no_slip = ?, id_anggota = ?, nama_anggota = ?, 
-      wajib = ?, manasuka_masuk = ?, manasuka_keluar = ?, 
-      pokok_masuk = ?, pokok_keluar = ?, cicilan_pokok = ?, 
-      cicilan_ke = ?, margin = ?, total = ?
-    WHERE id = ?
-  `;
-
-  try {
-    db.runSync(query, [
-      tanggal,
-      no_slip,
-      id_anggota,
-      nama,
-      wajib,
-      manasuka_in,
-      manasuka_out,
-      pokok_in,
-      pokok_out,
-      cicilan,
-      ke,
-      margin,
-      total,
-      id, // ID ditaruh paling akhir sesuai urutan query
-    ]);
-    return true;
-  } catch (error) {
-    console.error("Gagal update data:", error);
-    return false;
-  }
+export const hapusAnggota = async (id) => {
+  const { error } = await supabase.from("anggota").delete().eq("id", id);
+  if (error) console.error("Error hapus anggota:", error);
+  return !error;
 };
 
-export const getLastSlip = () => {
-  try {
-    // Ambil 1 data saja yang paling baru (berdasarkan ID)
-    const result = db.getAllSync(
-      "SELECT no_slip FROM transaksi ORDER BY id DESC LIMIT 1"
-    );
-    if (result.length > 0) {
-      return result[0].no_slip;
-    }
-    return null; // Belum ada data
-  } catch (error) {
-    console.error("Gagal ambil slip terakhir:", error);
+// --- FUNGSI TRANSAKSI ---
+
+// Fungsi baru pengganti db.getAllAsync (SQL manual)
+export const getTransaksiByBulan = async (filterBulan) => {
+  // filterBulan akan berisi format "2026-02"
+  const { data, error } = await supabase
+    .from("transaksi")
+    .select("*")
+    .like("tanggal", `${filterBulan}%`)
+    .order("tanggal", { ascending: true })
+    .order("id", { ascending: true });
+
+  if (error) console.error("Error ambil transaksi:", error);
+  return data || [];
+};
+
+export const getLastSlip = async () => {
+  const { data, error } = await supabase
+    .from("transaksi")
+    .select("no_slip")
+    .order("id", { ascending: false })
+    .limit(1);
+
+  if (error) console.error("Error ambil no slip:", error);
+  if (data && data.length > 0) return data[0].no_slip;
+  return null;
+};
+
+export const tambahTransaksi = async (dataTransaksi) => {
+  // Hapus ID bawaan form agar Supabase yang membuatkan ID otomatis secara urut
+  delete dataTransaksi.id;
+
+  const { data, error } = await supabase
+    .from("transaksi")
+    .insert([dataTransaksi])
+    .select(); // Minta Supabase mengembalikan data yang baru masuk
+
+  if (error) {
+    console.error("Error tambah transaksi:", error);
     return null;
   }
+  // Supabase mengembalikan array, kita ambil id dari elemen pertama
+  return data && data.length > 0 ? data[0].id : null;
 };
 
-export const getAllAnggota = async () => {
-  return await db.getAllAsync("SELECT * FROM anggota ORDER BY nama ASC");
+export const updateTransaksi = async (id, dataTransaksi) => {
+  delete dataTransaksi.id; // Jangan pernah mengupdate ID Utama (Primary Key)
+
+  const { error } = await supabase
+    .from("transaksi")
+    .update(dataTransaksi)
+    .eq("id", id);
+
+  if (error) console.error("Error update transaksi:", error);
+  return !error;
 };
 
-export const tambahAnggota = (id, nama) => {
-  try {
-    db.runSync("INSERT INTO anggota (id, nama) VALUES (?,?)", [id, nama]);
-    return true;
-  } catch (e) {
-    console.error("Gagal menambahkan anggota", e);
-    return false;
-  }
+export const hapusTransaksi = async (id) => {
+  const { error } = await supabase.from("transaksi").delete().eq("id", id);
+  if (error) console.error("Error hapus transaksi:", error);
+  return !error;
 };
 
-export const updateAnggota = (id, nama) => {
-  try {
-    db.runSync("UPDATE anggota SET nama = ? WHERE id = ?", [nama, id]);
-    return true;
-  } catch (e) {
-    console.error("Gagal update anggota:", e);
-    return false;
-  }
+// Objek db tiruan agar file index.js & Laporan.js tidak langsung crash parah
+const db = {
+  getAllAsync: async (query) => {
+    return [];
+  },
 };
-
-export const hapusAnggota = (id) => {
-  try {
-    db.runSync("DELETE FROM anggota WHERE id = ?", [id]);
-    return true;
-  } catch (e) {
-    return false;
-  }
-};
-
-
-
 export default db;

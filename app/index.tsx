@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import db from "../database/db";
+import { getTransaksiByBulan } from "../database/db";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -59,9 +59,7 @@ export default function HomeScreen() {
       const filterString = `${selectedYear}-${monthStr}`;
 
       // Query hanya data bulan yang dipilih
-      const result: any[] = await db.getAllAsync(
-        `SELECT * FROM transaksi WHERE tanggal LIKE '${filterString}%'`,
-      );
+      const result: any[] = await getTransaksiByBulan(filterString);
 
       if (!result) {
         setSummary({

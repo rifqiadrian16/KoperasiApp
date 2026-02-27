@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -74,6 +75,7 @@ export default function InputScreen() {
 
   const [memberList, setMemberList] = useState<any[]>([]);
   const [isLunas, setIsLunas] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     tanggal: new Date().toISOString().split("T")[0],
@@ -137,14 +139,17 @@ export default function InputScreen() {
       if (Number(params.cicilan_pokok) > 0 || cicilanKeVal === "✔")
         setShowCicilan(true);
     } else {
-      const lastSlip = getLastSlip();
-      if (lastSlip) {
-        const nextSlipNumber = parseInt(lastSlip) + 1;
-        const nextSlipString = nextSlipNumber.toString().padStart(5, "0");
-        setForm((prev) => ({ ...prev, no_slip: nextSlipString }));
-      } else {
-        setForm((prev) => ({ ...prev, no_slip: "00001" }));
-      }
+      const fetchSlip = async () => {
+        const lastSlip = await getLastSlip();
+        if (lastSlip) {
+          const nextSlipNumber = parseInt(lastSlip) + 1;
+          const nextSlipString = nextSlipNumber.toString().padStart(5, "0");
+          setForm((prev) => ({ ...prev, no_slip: nextSlipString }));
+        } else {
+          setForm((prev) => ({ ...prev, no_slip: "00001" }));
+        }
+      };
+      fetchSlip();
     }
   }, [params.id]);
 
@@ -240,29 +245,36 @@ export default function InputScreen() {
     setShowAlert(true);
   };
 
-  const handleSimpan = () => {
+  const handleSimpan = async () => {
+    if (isSubmitting) return;
+
     if (!form.nama) {
       showErrorAlert("Nama Anggota wajib diisi!");
       return;
     }
 
     const dataSiapSimpan = {
-      ...form,
+      tanggal: form.tanggal,
+      no_slip: form.no_slip,
+      id_anggota: form.id_anggota,
+      nama_anggota: form.nama,
       wajib: showWajib ? parseInt(form.wajib || "0") : 0,
-      manasuka_in: showManasuka ? parseInt(form.manasuka_in || "0") : 0,
-      manasuka_out: showManasuka ? parseInt(form.manasuka_out || "0") : 0,
-      pokok_in: showPokok ? parseInt(form.pokok_in || "0") : 0,
-      pokok_out: showPokok ? parseInt(form.pokok_out || "0") : 0,
-      cicilan: showCicilan ? parseInt(form.cicilan || "0") : 0,
-      ke: isLunas ? "✔" : showCicilan ? form.cicilan_ke : 0,
+      manasuka_masuk: showManasuka ? parseInt(form.manasuka_in || "0") : 0,
+      manasuka_keluar: showManasuka ? parseInt(form.manasuka_out || "0") : 0,
+      pokok_masuk: showPokok ? parseInt(form.pokok_in || "0") : 0,
+      pokok_keluar: showPokok ? parseInt(form.pokok_out || "0") : 0,
+      cicilan_pokok: showCicilan ? parseInt(form.cicilan || "0") : 0,
+      cicilan_ke: isLunas ? "✔" : showCicilan ? form.cicilan_ke : 0,
       margin: showCicilan ? parseInt(form.margin || "0") : 0,
       total: totalSetoran,
     };
 
     if (isEditing) {
-      showConfirmUpdate(() => {
+      showConfirmUpdate(async () => {
+        setIsSubmitting(true);
         const idTransaksi = params.id;
-        const berhasil = updateTransaksi(idTransaksi, dataSiapSimpan);
+        const berhasil = await updateTransaksi(idTransaksi, dataSiapSimpan);
+        setIsSubmitting(false);
         if (berhasil) {
           setTimeout(() => {
             showSuccessAlert("Data berhasil diperbarui!", () => router.back());
@@ -272,7 +284,9 @@ export default function InputScreen() {
         }
       });
     } else {
-      const idBaru = tambahTransaksi(dataSiapSimpan);
+      setIsSubmitting(true);
+      const idBaru = await tambahTransaksi(dataSiapSimpan);
+      setIsSubmitting(false);
       if (idBaru) {
         showSuccessAlert("Data berhasil disimpan!", () => router.back());
       } else {
@@ -534,12 +548,18 @@ export default function InputScreen() {
             style={[
               styles.btnSimpan,
               isEditing && { backgroundColor: "#e67e22" },
+              isSubmitting && { opacity: 0.7 },
             ]}
             onPress={handleSimpan}
+            disabled={isSubmitting}
           >
-            <Text style={styles.btnText}>
-              {isEditing ? "UPDATE TRANSAKSI" : "SIMPAN TRANSAKSI"}
-            </Text>
+            {isSubmitting ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.btnText}>
+                {isEditing ? "UPDATE TRANSAKSI" : "SIMPAN TRANSAKSI"}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
 

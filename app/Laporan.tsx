@@ -18,7 +18,7 @@ import {
   View,
 } from "react-native";
 
-import db, { hapusTransaksi } from "@/database/db";
+import { getTransaksiByBulan, hapusTransaksi } from "@/database/db";
 
 export default function LaporanScreen() {
   const router = useRouter();
@@ -110,9 +110,7 @@ export default function LaporanScreen() {
       const filterString = `${selectedYear}-${monthStr}`;
 
       // Query SQL pakai LIKE '2025-12%'
-      const result = await db.getAllAsync(
-        `SELECT * FROM transaksi WHERE tanggal LIKE '${filterString}%' ORDER BY tanggal ASC, id ASC`,
-      );
+      const result = await getTransaksiByBulan(filterString);
 
       setDataTransaksi(result || []);
     } catch (error) {
@@ -396,8 +394,8 @@ export default function LaporanScreen() {
     showConfirmAlert(
       "Hapus Data?",
       "Yakin ingin menghapus data ini?",
-      () => {
-        const sukses = hapusTransaksi(id);
+      async () => {
+        const sukses = await hapusTransaksi(id);
         if (sukses) {
           fetchData();
           setTimeout(() => showSuccessAlert("Data berhasil dihapus."), 300);
